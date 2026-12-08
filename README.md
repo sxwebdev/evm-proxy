@@ -8,10 +8,15 @@ another.
 ## Install
 
 ```bash
-make install   # go install .
+brew trust --tap sxwebdev/tap   # once
+brew install sxwebdev/tap/evm-proxy
 ```
 
-or `go install github.com/sxwebdev/evm-proxy@latest`.
+The formula installs the pre-built binary of the release, for macOS and Linux, on arm64 and
+x86_64: Go is not needed. The archives for Windows and the others are on the
+[releases](https://github.com/sxwebdev/evm-proxy/releases) page.
+
+From source: `go install github.com/sxwebdev/evm-proxy@latest`, or `make install` in a checkout.
 
 ## Endpoints
 

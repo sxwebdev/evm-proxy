@@ -1,0 +1,142 @@
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version, for example v0.1.0'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evm-proxy-release
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      RELEASE_VERSION: ${{ inputs.version }}
+      GORELEASER_CURRENT_TAG: ${{ inputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Validate the version
+        shell: bash
+        run: |
+          test "$GITHUB_REF" = refs/heads/master
+          if [[ ! "$RELEASE_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::version must look like v1.2.3, got $RELEASE_VERSION" >&2
+            exit 1
+          fi
+          if git rev-parse -q --verify "refs/tags/$RELEASE_VERSION" >/dev/null; then
+            # A rerun after a failed publish finds its own tag: go on only if the
+            # tag is this commit and the release was not published.
+            if [[ "$(git rev-list -n 1 "$RELEASE_VERSION")" != "$GITHUB_SHA" ]] ||
+              gh release view "$RELEASE_VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              echo "::error::$RELEASE_VERSION already exists" >&2
+              exit 1
+            fi
+            echo "TAG_EXISTS=1" >> "$GITHUB_ENV"
+          fi
+          previous_tag="$(git tag --list 'v[0-9]*' --sort=-version:refname | grep -vxF "$RELEASE_VERSION" | head -n 1 || true)"
+          if [[ -n "$previous_tag" ]]; then
+            if [[ "$(printf '%s\n%s\n' "$previous_tag" "$RELEASE_VERSION" | sort -V | tail -n 1)" != "$RELEASE_VERSION" ]]; then
+              echo "::error::$RELEASE_VERSION is not newer than $previous_tag" >&2
+              exit 1
+            fi
+            echo "GORELEASER_PREVIOUS_TAG=$previous_tag" >> "$GITHUB_ENV"
+          fi
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: goreleaser/goreleaser-action@v7
+        with:
+          version: v2.18.2
+          install-only: true
+      - name: Build all targets before tagging
+        run: |
+          goreleaser check
+          goreleaser release --snapshot --clean --parallelism 2
+      - name: Tag the release
+        if: env.TAG_EXISTS != '1'
+        run: |
+          git tag "$RELEASE_VERSION"
+          git push origin "refs/tags/$RELEASE_VERSION"
+      - name: Publish the GitHub release
+        run: goreleaser release --clean --parallelism 2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  homebrew:
+    name: Open the version bump in the Homebrew tap
+    needs: publish
+    runs-on: ubuntu-latest
+    # The tap is another repository, and a pull request opened with the built-in
+    # GITHUB_TOKEN would not start the tap's workflows. HOMEBREW_TAP_TOKEN may
+    # write contents and pull requests of sxwebdev/homebrew-tap. From there
+    # test-bot checks the formula and pr-pull publishes it.
+    env:
+      TAP_REPO: sxwebdev/homebrew-tap
+      TAG: ${{ inputs.version }}
+      GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+    steps:
+      - name: Require the tap token
+        run: |
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "::error::Secret HOMEBREW_TAP_TOKEN is not set; the tap was not updated." >&2
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+
+      - name: Write the formula
+        run: |
+          base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}"
+          curl -fsSL --retry 5 -o checksums.txt "$base/checksums.txt"
+          .github/homebrew/formula.sh "$TAG" checksums.txt "$base" > "$RUNNER_TEMP/evm-proxy.rb"
+
+      - name: Open the pull request
+        run: |
+          version="${TAG#v}"
+          branch="bump/evm-proxy-$version"
+
+          # gh hands the token to git as a credential helper; it is not stored
+          # in the remote URL.
+          gh auth setup-git
+          git clone --depth 1 "https://github.com/${TAP_REPO}.git" "$RUNNER_TEMP/tap"
+          cd "$RUNNER_TEMP/tap"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+
+          # The whole formula is replaced: the bottles of the old version do not
+          # fit the new one, and pr-pull adds those built for this one.
+          mkdir -p Formula
+          cp "$RUNNER_TEMP/evm-proxy.rb" Formula/evm-proxy.rb
+          git add Formula/evm-proxy.rb
+          if git diff --cached --quiet; then
+            echo "Formula/evm-proxy.rb already is ${TAG}; nothing to bump."
+            exit 0
+          fi
+
+          git commit -m "evm-proxy ${version}"
+          # --force: a rerun of the same tag replaces its own earlier branch.
+          git push --force origin "$branch"
+
+          if [[ -z "$(gh pr list --repo "$TAP_REPO" --head "$branch" --state open --json number --jq '.[].number')" ]]; then
+            gh pr create --repo "$TAP_REPO" --base master --head "$branch" \
+              --title "evm-proxy ${version}" \
+              --body "Release: https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
+          fi

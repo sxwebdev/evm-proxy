@@ -1,0 +1,47 @@
+name: checks
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        # The platforms of the Homebrew formula. Windows is only cross-compiled
+        # (release-snapshot): its file modes are not POSIX, and the tests check 0600.
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+      - run: go test -race -count=1 ./...
+
+  release-snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: goreleaser/goreleaser-action@v7
+        with:
+          version: v2.18.2
+          install-only: true
+      - run: goreleaser check
+      - run: goreleaser release --snapshot --clean --parallelism 2
+      - name: Generate the formula from the snapshot
+        run: |
+          version="$(ls .artifacts/release/*_darwin_arm64.tar.gz | sed -E 's|.*_([^_]+)_darwin_arm64.tar.gz|\1|')"
+          .github/homebrew/formula.sh "v$version" .artifacts/release/checksums.txt https://example.invalid > formula.rb
+          ruby -c formula.rb

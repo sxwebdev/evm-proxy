@@ -1,0 +1,71 @@
+version: 2
+project_name: evm-proxy
+dist: .artifacts/release
+
+builds:
+  - id: evm-proxy
+    main: .
+    binary: evm-proxy
+    env:
+      - CGO_ENABLED=0
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X main.version=v{{ .Version }}
+
+# A snapshot gets a plain X.Y.Z, so that the formula can be made from it in CI.
+snapshot:
+  version_template: "{{ incpatch .Version }}"
+
+archives:
+  - id: evm-proxy
+    ids: [evm-proxy]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files:
+      - LICENSE
+      - README.md
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  use: git
+  sort: asc
+  groups:
+    - title: Features
+      regexp: '^.*?feat(\(.+\))??!?:.+$'
+      order: 0
+    - title: Bug fixes
+      regexp: '^.*?fix(\(.+\))??!?:.+$'
+      order: 1
+    - title: Documentation
+      regexp: '^.*?docs(\(.+\))??!?:.+$'
+      order: 2
+    - title: Build & CI
+      regexp: '^.*?(build|ci)(\(.+\))??!?:.+$'
+      order: 3
+    # Catch-all: a new commit convention must not silently hide release notes.
+    - title: Other changes
+      order: 999
+
+release:
+  github:
+    owner: sxwebdev
+    name: evm-proxy
+  name_template: "{{ .Tag }}"
+  prerelease: "false"
+  mode: replace
+  footer: |
+
+    Homebrew: `brew install sxwebdev/tap/evm-proxy`, once the version bump pull request in
+    [sxwebdev/homebrew-tap](https://github.com/sxwebdev/homebrew-tap) is merged.
+
+# No `brews` here: the tap (github.com/sxwebdev/homebrew-tap) takes its formula
+# through a pull request that brew test-bot checks; the release workflow opens it
+# with .github/homebrew/formula.sh.

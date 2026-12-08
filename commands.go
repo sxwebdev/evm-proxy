@@ -50,7 +50,7 @@ func newApp(stdin io.Reader, stdout, stderr io.Writer) *cli.Command {
 		Name:        "evm-proxy",
 		Usage:       "JSON-RPC to EVM chains through your own endpoints, with failover",
 		Description: appDescription,
-		Version:     version(),
+		Version:     appVersion(),
 		Reader:      stdin,
 		Writer:      stdout,
 		ErrWriter:   stderr,
@@ -177,7 +177,13 @@ func setup(cmd *cli.Command) {
 	}
 }
 
-func version() string {
+// version is set by release builds: -ldflags "-X main.version=v1.2.3".
+var version string
+
+func appVersion() string {
+	if version != "" {
+		return version
+	}
 	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" {
 		return info.Main.Version
 	}

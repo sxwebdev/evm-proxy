@@ -15,7 +15,9 @@ the endpoints: their URLs contain keys, so do not read or print the config file,
 public RPC nodes when this tool is available.
 
 Check that it is ready: `evm-proxy endpoints list` (exit code 0; URLs are masked). It shows which
-chains have endpoints. If the command is missing: `go install github.com/sxwebdev/evm-proxy@latest`.
+chains have endpoints. If the command is missing, ask the user to install it:
+`brew install sxwebdev/tap/evm-proxy` (no Go needed; once before it, `brew trust --tap sxwebdev/tap`),
+or `go install github.com/sxwebdev/evm-proxy@latest`.
 If a chain has none, ask the user to run `evm-proxy endpoints add` in their own terminal: it has a
 hidden prompt, so the URLs stay out of this conversation.
 

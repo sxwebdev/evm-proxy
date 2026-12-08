@@ -1,0 +1,41 @@
+class EvmProxy < Formula
+  desc "JSON-RPC to EVM chains through your own endpoints, with failover"
+  homepage "https://github.com/sxwebdev/evm-proxy"
+  license "MIT"
+
+  # Pre-built binaries of the GitHub release: installing needs no Go.
+  on_macos do
+    on_arm do
+      url "@BASE@/evm-proxy_@VERSION@_darwin_arm64.tar.gz"
+      sha256 "@SHA_darwin_arm64@"
+    end
+    on_intel do
+      url "@BASE@/evm-proxy_@VERSION@_darwin_amd64.tar.gz"
+      sha256 "@SHA_darwin_amd64@"
+    end
+  end
+
+  on_linux do
+    on_arm do
+      url "@BASE@/evm-proxy_@VERSION@_linux_arm64.tar.gz"
+      sha256 "@SHA_linux_arm64@"
+    end
+    on_intel do
+      url "@BASE@/evm-proxy_@VERSION@_linux_amd64.tar.gz"
+      sha256 "@SHA_linux_amd64@"
+    end
+  end
+
+  def install
+    bin.install "evm-proxy"
+  end
+
+  test do
+    assert_match "evm-proxy version v#{version}", shell_output("#{bin}/evm-proxy --version")
+
+    # Without endpoints it stops before the network, with its own error.
+    (testpath/"config.yaml").write ""
+    output = shell_output("#{bin}/evm-proxy --config #{testpath}/config.yaml rpc eth eth_blockNumber 2>&1", 3)
+    assert_match "no_endpoints", output
+  end
+end
