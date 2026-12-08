@@ -1,9 +1,14 @@
 ---
 name: evm-proxy
-description: Fetch any on-chain data from EVM chains — Ethereum, BSC, Polygon, Arbitrum, Optimism, Base, Avalanche and others — through the user's own paid RPC endpoints with the `evm-proxy` CLI, which moves to another endpoint when one is rate limited or down. Use this skill whenever a task needs real EVM data — blocks, transactions, receipts, native and ERC-20 balances, contract calls (eth_call), event logs and token transfers over block ranges, gas, nonces, chain heads — and especially for bulk exports, backfills and reconciliations over thousands of requests. Use it instead of curl against public RPC nodes (cloudflare-eth, publicnode, llamarpc, bsc-dataseed, ...), and when someone hits 429, "rate limit", "exceeded its compute units" or "query returned more than 10000 results", wants to add or check RPC endpoints, or needs a local RPC URL for an SDK, ethers, viem, web3 or cast. Triggers on "достань из эфира", "посмотри баланс в bsc", "выгрузи трансферы usdt", "логи контракта", "последний блок в арбитруме", "проверь эндпоинты". Not for Tron (use trongrid-proxy) or for signing transactions.
+description: Fetch any on-chain data from EVM chains — Ethereum, BSC, Polygon, Arbitrum, Optimism, Base, Avalanche and others — through the user's own paid RPC endpoints with the `evm-proxy` CLI, which moves to another endpoint when one is rate limited or down. Use this skill whenever a task needs real EVM data — blocks, transactions, receipts, native and ERC-20 balances, contract calls (eth_call), event logs and token transfers over block ranges, gas, nonces, chain heads — and especially for bulk exports, backfills and reconciliations over thousands of requests. Use it instead of curl against public RPC nodes (cloudflare-eth, publicnode, llamarpc, bsc-dataseed, ...), and when someone hits 429, "rate limit", "exceeded its compute units" or "query returned more than 10000 results", wants to add or check RPC endpoints, or needs a local RPC URL for an SDK, ethers, viem, web3 or cast. Triggers on "достань из эфира", "посмотри баланс в bsc", "выгрузи трансферы usdt", "логи контракта", "последний блок в арбитруме", "проверь эндпоинты". Not for Tron — T... addresses, TRX, TRC20 USDT, TronGrid, including Tron's EVM-like /jsonrpc — use trongrid-proxy; not for signing transactions.
 ---
 
 # evm-proxy
+
+EVM chains only: `0x...` addresses, ETH, BNB, ERC-20, BEP-20. For Tron (`T...` addresses, TRX,
+TRC20 USDT, TronGrid) use the `trongrid-proxy` CLI and its skill instead. When a task says only
+"USDT" or "the address", the address tells the chain: `T...` is Tron, `0x...` is an EVM chain, and
+then the user's words or the balances (`batch` over the chains) tell which one.
 
 A CLI that sends JSON-RPC requests to EVM chains through the user's own endpoints. You never handle
 the endpoints: their URLs contain keys, so do not read or print the config file, and do not call
