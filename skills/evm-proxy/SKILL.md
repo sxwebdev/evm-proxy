@@ -126,7 +126,11 @@ endpoints are handled within `--timeout` (1m per request), so do not add your ow
 
 ## Numbers
 
-Everything is hex. Convert with Python, not `jq`, which loses precision above 2^53:
+Everything is hex. When you show values to the user, `--dec` (on `rpc`, `batch`, `logs`) writes the
+numbers in decimal: balances, block numbers, gas, `value`, `timestamp`, a 32-byte `eth_call` result;
+hashes, addresses and log `data` stay hex. `--unit ether|gwei|wei|N` also divides a result that is one
+number by the unit (`--unit 6` for a USDT `balanceOf`); objects keep their fields. `--dec` alone is still in base units (wei, token units), and `jq` rounds
+decimal numbers above 2^53, so do arithmetic on hex in Python. Convert with Python, not `jq`, which loses precision above 2^53:
 
 ```bash
 python3 -c 'import sys; print(int(sys.argv[1], 16))' 0x74bd3af8e9e167e647da0     # wei

@@ -66,6 +66,8 @@ text as a string (0x..., latest). Quantities are hex strings: 0x1406f40, not 210
 The result is printed as one line of JSON; a JSON-RPC error goes to stderr.`,
 				Flags: []cli.Flag{
 					&cli.StringFlag{Name: "params", Aliases: []string{"p"}, Usage: "params as a JSON array, @FILE, or - for stdin, instead of PARAM arguments"},
+					&cli.BoolFlag{Name: "dec", Usage: "write hex numbers (balances, block numbers, gas, ...) as decimal; hashes, addresses and data stay hex"},
+					&cli.StringFlag{Name: "unit", Usage: "with a result that is one number: divide it by 10^decimals of `UNIT`: ether, gwei, wei, or a number such as 6 (USDT); implies --dec"},
 				},
 				Action: a.rpc,
 			},
@@ -92,6 +94,7 @@ continue with; the logs before that block are already written.`,
 					&cli.StringSliceFlag{Name: "topic3", Usage: "`TOPIC` at position 3"},
 					&cli.Uint64Flag{Name: "step", Value: 2000, Usage: "`BLOCKS` per request"},
 					&cli.IntFlag{Name: "concurrency", Aliases: []string{"c"}, Value: 4, Usage: "requests in flight"},
+					&cli.BoolFlag{Name: "dec", Usage: "write hex numbers (balances, block numbers, gas, ...) as decimal; hashes, addresses and data stay hex"},
 				},
 				Action: a.logs,
 			},
@@ -109,6 +112,8 @@ when the call has none:
 					&cli.StringFlag{Name: "chain", Usage: "`CHAIN` of the lines that name none"},
 					&cli.StringFlag{Name: "file", Aliases: []string{"f"}, Value: "-", Usage: "read calls from `FILE` (-: stdin)"},
 					&cli.IntFlag{Name: "concurrency", Aliases: []string{"c"}, Value: 10, Usage: "calls in flight"},
+					&cli.BoolFlag{Name: "dec", Usage: "write hex numbers (balances, block numbers, gas, ...) as decimal; hashes, addresses and data stay hex"},
+					&cli.StringFlag{Name: "unit", Usage: "with a result that is one number: divide it by 10^decimals of `UNIT`: ether, gwei, wei, or a number such as 6 (USDT); implies --dec"},
 				},
 				Action: a.batch,
 			},
@@ -184,6 +189,13 @@ func (a *app) rpc(ctx context.Context, cmd *cli.Command) error {
 	if len(args) < 2 {
 		return errorf(kindUsage, "expected CHAIN METHOD [PARAM...]")
 	}
+	unit, decimals := cmd.String("unit"), 0
+	if unit != "" {
+		var err error
+		if decimals, err = parseUnit(unit); err != nil {
+			return err
+		}
+	}
 	params := paramsOf(args[2:])
 	if p := cmd.String("params"); p != "" {
 		if len(args) > 2 {
@@ -213,7 +225,11 @@ func (a *app) rpc(ctx context.Context, cmd *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	return a.line(jsonBody(result))
+	out := jsonBody(result)
+	if cmd.Bool("dec") || unit != "" {
+		out = scale(decimalize(args[1], out), decimals)
+	}
+	return a.line(out)
 }
 
 // paramsOf turns PARAM arguments into a JSON array.
@@ -266,7 +282,7 @@ func (a *app) logs(ctx context.Context, cmd *cli.Command) error {
 	if cmd.Args().Len() != 1 {
 		return errorf(kindUsage, "expected exactly one CHAIN, got %d arguments", cmd.Args().Len())
 	}
-	opts := logsOptions{step: cmd.Uint64("step"), concurrency: cmd.Int("concurrency")}
+	opts := logsOptions{step: cmd.Uint64("step"), concurrency: cmd.Int("concurrency"), dec: cmd.Bool("dec")}
 	if opts.step == 0 {
 		return errorf(kindUsage, "--step must be positive")
 	}
@@ -358,6 +374,14 @@ func (a *app) batch(ctx context.Context, cmd *cli.Command) error {
 	if cmd.Int("concurrency") < 1 {
 		return errorf(kindUsage, "--concurrency must be positive")
 	}
+	opts := batchOptions{chain: cmd.String("chain"), concurrency: cmd.Int("concurrency"), dec: cmd.Bool("dec")}
+	if unit := cmd.String("unit"); unit != "" {
+		var err error
+		if opts.decimals, err = parseUnit(unit); err != nil {
+			return err
+		}
+		opts.dec = true
+	}
 	clients, err := a.clients(cmd)
 	if err != nil {
 		return err
@@ -376,7 +400,7 @@ func (a *app) batch(ctx context.Context, cmd *cli.Command) error {
 		defer func() { _ = f.Close() }()
 		in = f
 	}
-	return runBatch(ctx, clients, cmd.String("chain"), in, a.stdout, cmd.Int("concurrency"))
+	return runBatch(ctx, clients, in, a.stdout, opts)
 }
 
 func (a *app) serve(ctx context.Context, cmd *cli.Command) error {

@@ -69,6 +69,31 @@ evm-proxy rpc eth eth_getTransactionReceipt -p '["0x..."]'   # or -p @file, -p -
 `rpc` prints the `result` as one line of JSON. Each parameter that is valid JSON goes as it is
 (`false`, `{...}`, `5`), any other text as a string (`0x...`, `latest`).
 
+Numbers come in hex, as nodes send them. `--dec` writes them in decimal (`rpc`, `batch`, `logs`):
+
+```bash
+evm-proxy rpc arbitrum eth_getBalance 0x... latest          # "0xc872b0ebaa870"
+evm-proxy rpc --dec arbitrum eth_getBalance 0x... latest    # 3526318720985200 (wei)
+evm-proxy rpc --dec eth eth_getBlockByNumber latest false   # "number": 26584908, "gasUsed": ...
+```
+
+It converts the result of methods that return a number, a 32-byte `eth_call` result (a `uint256`
+such as `balanceOf`), and the number fields of blocks, transactions, receipts and logs: `number`,
+`timestamp`, `value`, `gas*`, `nonce`, `blockNumber`, `logIndex`, `status`, ... Hashes, addresses,
+`input` and the `data` of logs stay hex. The numbers are exact at any size, but `jq` rounds those
+above 2^53.
+
+`--unit` (`rpc`, `batch`) also divides a result that is one number by the unit, exactly:
+
+```bash
+evm-proxy rpc --unit ether arbitrum eth_getBalance 0x... latest     # 0.0035263187209852
+evm-proxy rpc --unit gwei eth eth_gasPrice                          # 0.177915165
+evm-proxy rpc --unit 6 eth eth_call '{"to":"0xdac17f958d2ee523a2206206994597c13d831ec7","data":"0x70a08231000000000000000000000000<address without 0x>"}' latest   # USDT: 40
+```
+
+`ether`, `gwei`, `wei`, or the decimals of a token (6 for USDT and USDC on most chains, 18 on BSC).
+Objects such as blocks keep their fields as `--dec` writes them.
+
 `raw` sends a request, or an array of them, and prints the answer unchanged:
 
 ```bash

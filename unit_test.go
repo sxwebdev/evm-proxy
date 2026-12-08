@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json/jsontext"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -362,6 +363,71 @@ func TestIsInvalid(t *testing.T) {
 	} {
 		if got := isInvalid(e); got != want {
 			t.Errorf("%+v: got %v", e, got)
+		}
+	}
+}
+
+func TestDecimalize(t *testing.T) {
+	tests := []struct{ method, in, want string }{
+		{"eth_getBalance", `"0xc872b0ebaa870"`, `3526318720985200`},
+		{"eth_blockNumber", `"0x0"`, `0`},
+		{"eth_getBalance", `"0x1fffffffffffffffffffffffffffffffffffffffffffffffffff"`, `51422017416287688817342786954917203280710495801049370729644031`},
+		{"eth_call", `"0x0000000000000000000000000000000000000000000000000035deb64c8c4fd9"`, `15163048315342809`},
+		{"eth_call", `"0x"`, `"0x"`},
+		{"eth_call", `"0x0000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000000"`, `"0x0000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000000"`},
+		{"eth_getCode", `"0x6080604052"`, `"0x6080604052"`},
+		{"eth_sendRawTransaction", `"0xab12"`, `"0xab12"`},
+		{"eth_getTransactionReceipt", `null`, `null`},
+		{"eth_getBlockByNumber",
+			`{"number":"0x10","hash":"0xabc","nonce":"0x0000000000000042","miner":"0x195a4b5583b2ab22c2a72ef4e8f618adb0e29845","transactions":[{"nonce":"0x9","value":"0xde0b6b3a7640000","input":"0x12","to":"0xf9575cc54fcf8ae3fb81705cfa500ae7d5bda55a","type":"0x2"}],"withdrawals":[{"index":"0x1","amount":"0x10","address":"0x195a4b5583b2ab22c2a72ef4e8f618adb0e29845"}]}`,
+			`{"number":16,"hash":"0xabc","nonce":"0x0000000000000042","miner":"0x195a4b5583b2ab22c2a72ef4e8f618adb0e29845","transactions":[{"nonce":9,"value":1000000000000000000,"input":"0x12","to":"0xf9575cc54fcf8ae3fb81705cfa500ae7d5bda55a","type":2}],"withdrawals":[{"index":1,"amount":16,"address":"0x195a4b5583b2ab22c2a72ef4e8f618adb0e29845"}]}`},
+		{"eth_getLogs",
+			`[{"address":"0xdac1","topics":["0xddf2"],"data":"0x0000000000000000000000000000000000000000000000000000000005f5e100","blockNumber":"0x195a54f","logIndex":"0x0","removed":false}]`,
+			`[{"address":"0xdac1","topics":["0xddf2"],"data":"0x0000000000000000000000000000000000000000000000000000000005f5e100","blockNumber":26584399,"logIndex":0,"removed":false}]`},
+		{"eth_feeHistory",
+			`{"oldestBlock":"0x10","baseFeePerGas":["0x1","0x2"],"gasUsedRatio":[0.5],"reward":[["0x3"],["0x4"]]}`,
+			`{"oldestBlock":16,"baseFeePerGas":[1,2],"gasUsedRatio":[0.5],"reward":[[3],[4]]}`},
+		{"eth_getBlockByNumber", `{"status":"pending"}`, `{"status":"pending"}`},
+	}
+	for _, tt := range tests {
+		if got := string(decimalize(tt.method, jsontext.Value(tt.in))); got != tt.want {
+			t.Errorf("%s %s:\n got %s\nwant %s", tt.method, tt.in, got, tt.want)
+		}
+	}
+}
+
+func TestScale(t *testing.T) {
+	tests := []struct {
+		in       string
+		decimals int
+		want     string
+	}{
+		{"3526318720985200", 18, "0.0035263187209852"},
+		{"1500000", 6, "1.5"},
+		{"21481277", 6, "21.481277"},
+		{"40000000", 6, "40"},
+		{"0", 18, "0"},
+		{"177915165", 9, "0.177915165"},
+		{"1", 18, "0.000000000000000001"},
+		{"51422017416287688817342786954917203280710495801049370729644031", 18, "51422017416287688817342786954917203280710495.801049370729644031"},
+		{"123", 0, "123"},
+		{`"0x"`, 18, `"0x"`},
+		{`{"a":1}`, 18, `{"a":1}`},
+		{"0.5", 18, "0.5"},
+	}
+	for _, tt := range tests {
+		if got := string(scale(jsontext.Value(tt.in), tt.decimals)); got != tt.want {
+			t.Errorf("%s / 10^%d: got %s, want %s", tt.in, tt.decimals, got, tt.want)
+		}
+	}
+	for in, want := range map[string]int{"ether": 18, "ETH": 18, "gwei": 9, "wei": 0, "6": 6} {
+		if got, err := parseUnit(in); err != nil || got != want {
+			t.Errorf("%s: got %d, %v", in, got, err)
+		}
+	}
+	for _, in := range []string{"", "x", "-1", "78", "1.5"} {
+		if _, err := parseUnit(in); kindOf(err) != kindUsage {
+			t.Errorf("%q: got %v", in, err)
 		}
 	}
 }

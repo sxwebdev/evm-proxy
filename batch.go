@@ -60,6 +60,13 @@ type batchResult struct {
 	Error  *Error         `json:"error,omitzero"`
 }
 
+type batchOptions struct {
+	chain       string // of the lines that name none
+	concurrency int
+	dec         bool // hex numbers as decimal
+	decimals    int  // of a result that is one number
+}
+
 type batchLine struct {
 	number int
 	data   []byte
@@ -67,7 +74,7 @@ type batchLine struct {
 
 // runBatch executes the JSONL requests of in and writes the results as JSONL in
 // the order they complete.
-func runBatch(ctx context.Context, clients *clientSet, defaultChain string, in io.Reader, out io.Writer, concurrency int) error {
+func runBatch(ctx context.Context, clients *clientSet, in io.Reader, out io.Writer, opts batchOptions) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
@@ -111,7 +118,7 @@ func runBatch(ctx context.Context, clients *clientSet, defaultChain string, in i
 				}
 			}
 
-			ok = runLine(ctx, clients, defaultChain, line, write)
+			ok = runLine(ctx, clients, opts, line, write)
 			mu.Lock()
 			total++
 			if !ok {
@@ -120,7 +127,7 @@ func runBatch(ctx context.Context, clients *clientSet, defaultChain string, in i
 			mu.Unlock()
 		}
 	}
-	for range concurrency {
+	for range opts.concurrency {
 		wg.Go(worker)
 	}
 	wg.Wait()
@@ -161,7 +168,7 @@ func readLines(ctx context.Context, in io.Reader, lines chan<- batchLine) error 
 }
 
 // runLine executes one request and reports whether it succeeded.
-func runLine(ctx context.Context, clients *clientSet, defaultChain string, line batchLine, write func(batchResult) error) bool {
+func runLine(ctx context.Context, clients *clientSet, opts batchOptions, line batchLine, write func(batchResult) error) bool {
 	res := batchResult{ID: jsontext.Value(strconv.Itoa(line.number))}
 	fail := func(err error) bool {
 		res.Error = asError(err)
@@ -177,7 +184,7 @@ func runLine(ctx context.Context, clients *clientSet, defaultChain string, line 
 		res.ID = b.ID
 	}
 
-	chain := defaultChain
+	chain := opts.chain
 	switch b.Chain.Kind() {
 	case 0, 'n':
 	case '"':
@@ -219,5 +226,8 @@ func runLine(ctx context.Context, clients *clientSet, defaultChain string, line 
 		return fail(err)
 	}
 	res.Result = jsonBody(result)
+	if opts.dec {
+		res.Result = scale(decimalize(b.Method, res.Result), opts.decimals)
+	}
 	return write(res) == nil
 }

@@ -174,6 +174,7 @@ type logsOptions struct {
 	step        uint64
 	concurrency int
 	filter      logFilter
+	dec         bool // hex numbers as decimal
 }
 
 type chunk struct {
@@ -229,7 +230,11 @@ func fetchLogs(parent context.Context, c *Client, out io.Writer, opts logsOption
 		}
 		var buf []byte
 		for _, l := range ch.logs {
-			buf = append(append(buf, jsonBody(l)...), '\n')
+			v := jsonBody(l)
+			if opts.dec {
+				v = decimalize("eth_getLogs", v)
+			}
+			buf = append(append(buf, v...), '\n')
 		}
 		if _, err := out.Write(buf); err != nil {
 			return count, next, err

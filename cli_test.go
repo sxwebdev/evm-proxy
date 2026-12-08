@@ -619,3 +619,47 @@ func TestBatchSurvivesEmptyAnswers(t *testing.T) {
 		t.Errorf("code %d\n%s", code, out)
 	}
 }
+
+func TestDec(t *testing.T) {
+	n := newNode(t, nil)
+	e := newEnv(t, map[string][]string{"eth": {n.endpoint(goodKey)}})
+	if code, out, errOut := e.run("", "rpc", "--dec", "eth", "eth_blockNumber"); code != 0 || out != "100\n" {
+		t.Errorf("rpc: code %d %s %s", code, out, errOut)
+	}
+	if code, out, _ := e.run(`{"id":1,"method":"eth_getBlockByNumber","params":["latest",false]}`, "batch", "--chain", "eth", "--dec"); code != 0 || out != `{"id":1,"chain":"eth","result":{"number":100,"hash":"0xabc"}}`+"\n" {
+		t.Errorf("batch: code %d %s", code, out)
+	}
+	if code, out, _ := e.run("", "logs", "eth", "--from", "1", "--to", "2", "--dec"); code != 0 || out != `{"blockNumber":1,"logIndex":0}`+"\n"+`{"blockNumber":2,"logIndex":0}`+"\n" {
+		t.Errorf("logs: code %d %s", code, out)
+	}
+}
+
+func TestUnit(t *testing.T) {
+	n := newNode(t, func(c nodeCall) (int, string) {
+		if c.Method == "eth_getBalance" {
+			return result(`"0xc872b0ebaa870"`)
+		}
+		return 0, ""
+	})
+	e := newEnv(t, map[string][]string{"eth": {n.endpoint(goodKey)}})
+	for _, tt := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"rpc", "--unit", "ether", "eth", "eth_getBalance", "0x1", "latest"}, "0.0035263187209852\n"},
+		{[]string{"rpc", "--unit", "gwei", "eth", "eth_getBalance", "0x1", "latest"}, "3526318.7209852\n"},
+		{[]string{"rpc", "--unit", "ether", "eth", "eth_getBlockByNumber", "latest", "false"}, `{"number":100,"hash":"0xabc"}` + "\n"},
+	} {
+		if code, out, errOut := e.run("", tt.args...); code != 0 || out != tt.want {
+			t.Errorf("%v: code %d %s %s", tt.args, code, out, errOut)
+		}
+	}
+	if code, out, _ := e.run(`{"id":1,"method":"eth_getBalance","params":["0x1","latest"]}`, "batch", "--chain", "eth", "--unit", "18"); code != 0 || out != `{"id":1,"chain":"eth","result":0.0035263187209852}`+"\n" {
+		t.Errorf("batch: code %d %s", code, out)
+	}
+	for _, args := range [][]string{{"rpc", "--unit", "x", "eth", "eth_getBalance"}, {"batch", "--unit", "x"}} {
+		if code, _, _ := e.run("", args...); code != 1 {
+			t.Errorf("%v: code %d", args, code)
+		}
+	}
+}
