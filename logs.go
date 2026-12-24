@@ -292,10 +292,10 @@ func getLogs(ctx context.Context, c *Client, f logFilter, from, to uint64, step 
 // tooHeavy: a smaller range may pass.
 func tooHeavy(err error) bool {
 	e := asError(err)
-	switch {
-	case e.Kind == kindRefused:
+	switch e.Kind {
+	case kindRefused:
 		return tooMuchRe.MatchString(e.Message) || timeoutRe.MatchString(e.Message) || e.Status == 408 || e.Status == 413
-	case e.Kind == kindNetwork:
+	case kindNetwork:
 		return e.Status == 504
 	}
 	return false
