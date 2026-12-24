@@ -299,8 +299,10 @@ func (c *Client) noEndpoint(err error, rejection *Response) error {
 	case errors.Is(err, context.DeadlineExceeded):
 		return errorf(kindRateLimited, "%s: all endpoints are rate limited, none is free within %s", c.chain, c.timeout)
 	case errors.Is(err, errNoUsableEndpoints) && rejection != nil:
-		return &Error{Kind: kindNoEndpoints, Status: rejection.Status,
-			Message: c.chain + ": every endpoint was rejected, the last: " + rejection.message()}
+		return &Error{
+			Kind: kindNoEndpoints, Status: rejection.Status,
+			Message: c.chain + ": every endpoint was rejected, the last: " + rejection.message(),
+		}
 	case errors.Is(err, errNoUsableEndpoints):
 		return errorf(kindNoEndpoints, "%s has no endpoints", c.chain)
 	}
