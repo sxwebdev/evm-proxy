@@ -378,15 +378,21 @@ func TestDecimalize(t *testing.T) {
 		{"eth_getCode", `"0x6080604052"`, `"0x6080604052"`},
 		{"eth_sendRawTransaction", `"0xab12"`, `"0xab12"`},
 		{"eth_getTransactionReceipt", `null`, `null`},
-		{"eth_getBlockByNumber",
+		{
+			"eth_getBlockByNumber",
 			`{"number":"0x10","hash":"0xabc","nonce":"0x0000000000000042","miner":"0x195a4b5583b2ab22c2a72ef4e8f618adb0e29845","transactions":[{"nonce":"0x9","value":"0xde0b6b3a7640000","input":"0x12","to":"0xf9575cc54fcf8ae3fb81705cfa500ae7d5bda55a","type":"0x2"}],"withdrawals":[{"index":"0x1","amount":"0x10","address":"0x195a4b5583b2ab22c2a72ef4e8f618adb0e29845"}]}`,
-			`{"number":16,"hash":"0xabc","nonce":"0x0000000000000042","miner":"0x195a4b5583b2ab22c2a72ef4e8f618adb0e29845","transactions":[{"nonce":9,"value":1000000000000000000,"input":"0x12","to":"0xf9575cc54fcf8ae3fb81705cfa500ae7d5bda55a","type":2}],"withdrawals":[{"index":1,"amount":16,"address":"0x195a4b5583b2ab22c2a72ef4e8f618adb0e29845"}]}`},
-		{"eth_getLogs",
+			`{"number":16,"hash":"0xabc","nonce":"0x0000000000000042","miner":"0x195a4b5583b2ab22c2a72ef4e8f618adb0e29845","transactions":[{"nonce":9,"value":1000000000000000000,"input":"0x12","to":"0xf9575cc54fcf8ae3fb81705cfa500ae7d5bda55a","type":2}],"withdrawals":[{"index":1,"amount":16,"address":"0x195a4b5583b2ab22c2a72ef4e8f618adb0e29845"}]}`,
+		},
+		{
+			"eth_getLogs",
 			`[{"address":"0xdac1","topics":["0xddf2"],"data":"0x0000000000000000000000000000000000000000000000000000000005f5e100","blockNumber":"0x195a54f","logIndex":"0x0","removed":false}]`,
-			`[{"address":"0xdac1","topics":["0xddf2"],"data":"0x0000000000000000000000000000000000000000000000000000000005f5e100","blockNumber":26584399,"logIndex":0,"removed":false}]`},
-		{"eth_feeHistory",
+			`[{"address":"0xdac1","topics":["0xddf2"],"data":"0x0000000000000000000000000000000000000000000000000000000005f5e100","blockNumber":26584399,"logIndex":0,"removed":false}]`,
+		},
+		{
+			"eth_feeHistory",
 			`{"oldestBlock":"0x10","baseFeePerGas":["0x1","0x2"],"gasUsedRatio":[0.5],"reward":[["0x3"],["0x4"]]}`,
-			`{"oldestBlock":16,"baseFeePerGas":[1,2],"gasUsedRatio":[0.5],"reward":[[3],[4]]}`},
+			`{"oldestBlock":16,"baseFeePerGas":[1,2],"gasUsedRatio":[0.5],"reward":[[3],[4]]}`,
+		},
 		{"eth_getBlockByNumber", `{"status":"pending"}`, `{"status":"pending"}`},
 	}
 	for _, tt := range tests {

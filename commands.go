@@ -651,7 +651,7 @@ func (cfg *Config) endpointOf(ref string) (string, error) {
 }
 
 func (a *app) endpointsValidate(ctx context.Context, cmd *cli.Command) error {
-	path, cfg, err := config(cmd)
+	_, cfg, err := config(cmd)
 	if err != nil {
 		return err
 	}
@@ -683,7 +683,8 @@ func (a *app) endpointsValidate(ctx context.Context, cmd *cli.Command) error {
 		return errorf(kindPartial, "interrupted, nothing was changed")
 	}
 	// Reads the config again: it may have changed during the check.
-	if path, cfg, err = config(cmd); err != nil {
+	path, cfg, err := config(cmd)
+	if err != nil {
 		return err
 	}
 	count := map[string]int{}
