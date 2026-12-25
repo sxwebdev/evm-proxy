@@ -30,6 +30,7 @@ archives:
     files:
       - LICENSE
       - README.md
+      - CHANGELOG.md
 
 checksum:
   name_template: checksums.txt
@@ -62,6 +63,7 @@ release:
   prerelease: "false"
   mode: replace
   footer: |
+    [Changelog](https://github.com/sxwebdev/evm-proxy/blob/{{ .Tag }}/CHANGELOG.md)
 
     Homebrew: `brew install sxwebdev/tap/evm-proxy`, once the version bump pull request in
     [sxwebdev/homebrew-tap](https://github.com/sxwebdev/homebrew-tap) is merged.
